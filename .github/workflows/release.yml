@@ -1,0 +1,156 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build macOS DMG
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-release-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-release-
+
+      - name: Build release binary
+        run: cargo build --release -p ghosttype
+
+      - name: Create app bundle
+        run: |
+          mkdir -p GhostType.app/Contents/MacOS
+          mkdir -p GhostType.app/Contents/Resources
+          cp target/release/ghosttype GhostType.app/Contents/MacOS/GhostType
+          chmod +x GhostType.app/Contents/MacOS/GhostType
+
+          cat > GhostType.app/Contents/Info.plist << 'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key>
+            <string>GhostType</string>
+            <key>CFBundleDisplayName</key>
+            <string>GhostType</string>
+            <key>CFBundleIdentifier</key>
+            <string>dev.iteractive.ghosttype</string>
+            <key>CFBundleVersion</key>
+            <string>${{ github.ref_name }}</string>
+            <key>CFBundleShortVersionString</key>
+            <string>${{ github.ref_name }}</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
+            <key>CFBundleExecutable</key>
+            <string>GhostType</string>
+            <key>LSMinimumSystemVersion</key>
+            <string>14.0</string>
+            <key>NSHighResolutionCapable</key>
+            <true/>
+            <key>LSUIElement</key>
+            <true/>
+            <key>NSAccessibilityUsageDescription</key>
+            <string>GhostType needs Accessibility access to detect text fields and show inline completions.</string>
+          </dict>
+          </plist>
+          PLIST
+
+      - name: Create DMG
+        run: |
+          brew install create-dmg
+          create-dmg \
+            --volname "GhostType" \
+            --volicon "GhostType.app/Contents/Resources/icon.icns" \
+            --window-pos 200 120 \
+            --window-size 600 400 \
+            --icon-size 100 \
+            --icon "GhostType.app" 175 190 \
+            --app-drop-link 425 190 \
+            "GhostType-${{ github.ref_name }}.dmg" \
+            "GhostType.app/"
+        continue-on-error: true
+
+      # Fallback if create-dmg fails (e.g., missing icon)
+      - name: Create DMG (fallback)
+        if: failure()
+        run: |
+          hdiutil create -volname "GhostType" \
+            -srcfolder "GhostType.app" \
+            -ov -format UDZO \
+            "GhostType-${{ github.ref_name }}.dmg"
+
+      - name: Upload DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GhostType-dmg
+          path: GhostType-${{ github.ref_name }}.dmg
+
+      - name: Compute checksums
+        run: |
+          shasum -a 256 GhostType-${{ github.ref_name }}.dmg > checksums.txt
+          cat checksums.txt
+
+      - name: Upload checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: checksums
+          path: checksums.txt
+
+  release:
+    name: Create GitHub Release
+    needs: build
+    runs-on: macos-14
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download DMG
+        uses: actions/download-artifact@v4
+        with:
+          name: GhostType-dmg
+
+      - name: Download checksums
+        uses: actions/download-artifact@v4
+        with:
+          name: checksums
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: GhostType ${{ github.ref_name }}
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-rc') || contains(github.ref_name, '-beta') || contains(github.ref_name, '-alpha') }}
+          generate_release_notes: true
+          files: |
+            GhostType-${{ github.ref_name }}.dmg
+            checksums.txt
+          body: |
+            ## Installation
+
+            ### Homebrew
+            ```bash
+            brew install --cask ghosttype
+            ```
+
+            ### Manual
+            Download `GhostType-${{ github.ref_name }}.dmg`, open it, drag GhostType to Applications.
+
+            ## First Run
+            Launch GhostType — the onboarding wizard will guide you through:
+            1. Granting Accessibility permissions
+            2. Downloading a completion model
+            3. Trying a demo completion

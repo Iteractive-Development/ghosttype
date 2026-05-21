@@ -1,0 +1,91 @@
+name: Bug Report
+description: Report a bug in GhostType
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please fill out the sections below.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug Description
+      description: What happened? What did you expect to happen?
+      placeholder: "GhostType crashed when..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: How can we reproduce this?
+      placeholder: |
+        1. Launch GhostType
+        2. Open VS Code
+        3. Start typing in a Python file
+        4. ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: app
+    attributes:
+      label: Text Editor / Application
+      description: Which application were you using when the bug occurred?
+      options:
+        - VS Code
+        - Xcode
+        - Terminal / iTerm2
+        - Safari / Chrome / Firefox
+        - JetBrains IDE (IntelliJ, PyCharm, etc.)
+        - TextEdit / Notes
+        - Other (specify in description)
+    validations:
+      required: true
+
+  - type: textarea
+    id: model
+    attributes:
+      label: Model
+      description: Which model were you using?
+      placeholder: "e.g., ghosttype-qwen3-1.7b-Q4_K_M"
+    validations:
+      required: false
+
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS Version
+      description: What macOS version are you running?
+      placeholder: "e.g., macOS 15.3.1 (Sonoma)"
+    validations:
+      required: true
+
+  - type: input
+    id: ghosttype-version
+    attributes:
+      label: GhostType Version
+      description: What version of GhostType? (Check the menu bar icon or About dialog)
+      placeholder: "e.g., v0.1.0 or latest commit hash"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs
+      description: |
+        Paste any relevant log output. Logs are at `~/Library/Application Support/ghosttype/logs/`
+      render: shell
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional Context
+      description: Screenshots, related issues, workarounds, etc.
+    validations:
+      required: false
